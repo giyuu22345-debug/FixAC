@@ -1,0 +1,30 @@
+name: Build NeltraAC từ zip
+on: [push, workflow_dispatch]
+
+jobs:
+  jar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+      - name: Giải nén zip mới nhất
+        run: unzip -q "$(ls NeltraAC*.zip | sort -V | tail -n 1)"
+      - name: Sửa lỗi Floodgate
+        working-directory: NeltraAC
+        run: sed -i 's/compileOnly(libs.floodgate.api)$/compileOnly(libs.floodgate.api) { isTransitive = false }/' bukkit/build.gradle.kts
+      - name: Sửa lỗi NacCommand
+        working-directory: NeltraAC
+        run: sed -i 's/implements CommandExecutor, TabCompleter {/implements org.bukkit.command.TabExecutor {/' bukkit/src/loader/java/me/neltra/ac/combat/command/NacCommand.java
+      - name: Build jar
+        working-directory: NeltraAC
+        run: |
+          chmod +x gradlew
+          ./gradlew :bukkit:shadowJar --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NeltraAC
+          path: NeltraAC/bukkit/build/libs/NeltraAC-paper.jar
+          if-no-files-found: error
